@@ -1,0 +1,192 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isAdmin() {
+      return isSignedIn() &&
+        request.auth.token.email == "ranjeetranjeet809465@gmail.com" &&
+        request.auth.token.email_verified == true;
+    }
+
+    function isValidSubjectId(subjectId) {
+      return subjectId is string &&
+        subjectId.size() >= 1 &&
+        subjectId.size() <= 50 &&
+        subjectId in [
+          'hindi', 'english', 'maths', 'science', 'social_science', 'sanskrit',
+          'hindi_sahitya', 'hindi_anivarya', 'geography', 'political_science'
+        ];
+    }
+
+    // --- Entity Validators ---
+    function isValidNote(data) {
+      return data.classLevel is int && data.classLevel >= 6 && data.classLevel <= 12 &&
+        isValidSubjectId(data.subjectId) &&
+        (!('bookId' in data) || (data.bookId is string && data.bookId.size() <= 50)) &&
+        (!('bookName' in data) || (data.bookName is string && data.bookName.size() <= 80)) &&
+        data.chapterNumber is int && data.chapterNumber >= 1 && data.chapterNumber <= 100 &&
+        data.chapterTitle is string && data.chapterTitle.size() >= 1 && data.chapterTitle.size() <= 150 &&
+        data.content is string && data.content.size() >= 1 && data.content.size() <= 30000 &&
+        (!('examTip' in data) || (data.examTip is string && data.examTip.size() <= 2000)) &&
+        data.published is bool &&
+        data.authorId is string && data.authorId.size() >= 1 && data.authorId.size() <= 128 &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidFirstQuestion(questions) {
+      return questions.size() > 0 &&
+        questions[0] is map &&
+        questions[0].question is string &&
+        questions[0].question.size() >= 1 &&
+        questions[0].question.size() <= 500 &&
+        questions[0].options is list &&
+        questions[0].options.size() >= 2 &&
+        questions[0].options.size() <= 6 &&
+        questions[0].options[0] is string &&
+        questions[0].correctIndex is int &&
+        questions[0].correctIndex >= 0 &&
+        questions[0].correctIndex < questions[0].options.size() &&
+        (!('explanation' in questions[0]) || (questions[0].explanation is string && questions[0].explanation.size() <= 600));
+    }
+
+    function isValidQuiz(data) {
+      return data.classLevel is int && data.classLevel >= 6 && data.classLevel <= 12 &&
+        isValidSubjectId(data.subjectId) &&
+        (!('bookId' in data) || (data.bookId is string && data.bookId.size() <= 50)) &&
+        (!('bookName' in data) || (data.bookName is string && data.bookName.size() <= 80)) &&
+        data.chapterNumber is int && data.chapterNumber >= 1 && data.chapterNumber <= 100 &&
+        data.chapterTitle is string && data.chapterTitle.size() >= 1 && data.chapterTitle.size() <= 150 &&
+        data.questions is list && data.questions.size() >= 1 && data.questions.size() <= 50 &&
+        isValidFirstQuestion(data.questions) &&
+        data.published is bool &&
+        data.authorId is string && data.authorId.size() >= 1 && data.authorId.size() <= 128 &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidQuizAttempt(data) {
+      return data.quizId is string && data.quizId.size() >= 1 && data.quizId.size() <= 128 &&
+        data.chapterTitle is string && data.chapterTitle.size() >= 1 && data.chapterTitle.size() <= 150 &&
+        data.classLevel is int && data.classLevel >= 6 && data.classLevel <= 12 &&
+        isValidSubjectId(data.subjectId) &&
+        (!('bookId' in data) || (data.bookId is string && data.bookId.size() <= 50)) &&
+        data.score is int && data.score >= 0 && data.score <= 50 &&
+        data.totalQuestions is int && data.totalQuestions >= 1 && data.totalQuestions <= 50 &&
+        data.score <= data.totalQuestions &&
+        data.completedAt is timestamp && data.completedAt <= request.time;
+    }
+
+    // --- Collection: Study Notes ---
+    match /notes/{noteId} {
+      allow get: if isValidId(noteId) && (existing().published == true || isAdmin());
+      allow list: if existing().published == true || isAdmin();
+
+      allow create: if isAdmin() &&
+        isValidId(noteId) &&
+        incoming().keys().hasAll([
+          'classLevel', 'subjectId', 'chapterNumber', 'chapterTitle',
+          'content', 'published', 'authorId', 'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'classLevel', 'subjectId', 'bookId', 'bookName', 'chapterNumber',
+          'chapterTitle', 'content', 'examTip', 'published', 'authorId', 'createdAt', 'updatedAt'
+        ]) &&
+        incoming().authorId == request.auth.uid &&
+        isValidNote(incoming());
+
+      allow update: if isAdmin() &&
+        isValidId(noteId) &&
+        isValidNote(incoming()) &&
+        incoming().authorId == existing().authorId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'classLevel', 'subjectId', 'bookId', 'bookName', 'chapterNumber',
+          'chapterTitle', 'content', 'examTip', 'published', 'updatedAt'
+        ]);
+
+      allow delete: if isAdmin() && isValidId(noteId);
+    }
+
+    // --- Collection: Chapter Quizzes ---
+    match /quizzes/{quizId} {
+      allow get: if isValidId(quizId) && (existing().published == true || isAdmin());
+      allow list: if existing().published == true || isAdmin();
+
+      allow create: if isAdmin() &&
+        isValidId(quizId) &&
+        incoming().keys().hasAll([
+          'classLevel', 'subjectId', 'chapterNumber', 'chapterTitle',
+          'questions', 'published', 'authorId', 'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'classLevel', 'subjectId', 'bookId', 'bookName', 'chapterNumber',
+          'chapterTitle', 'questions', 'published', 'authorId', 'createdAt', 'updatedAt'
+        ]) &&
+        incoming().authorId == request.auth.uid &&
+        isValidQuiz(incoming());
+
+      allow update: if isAdmin() &&
+        isValidId(quizId) &&
+        isValidQuiz(incoming()) &&
+        incoming().authorId == existing().authorId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'classLevel', 'subjectId', 'bookId', 'bookName', 'chapterNumber',
+          'chapterTitle', 'questions', 'published', 'updatedAt'
+        ]);
+
+      allow delete: if isAdmin() && isValidId(quizId);
+    }
+
+    // --- User-Scoped Subcollection: Quiz Attempts ---
+    match /users/{userId}/quiz_attempts/{attemptId} {
+      allow get: if isSignedIn() && request.auth.uid == userId && isValidId(attemptId);
+      allow list: if isSignedIn() && request.auth.uid == userId;
+
+      allow create: if isSignedIn() &&
+        request.auth.uid == userId &&
+        isValidId(attemptId) &&
+        incoming().keys().hasAll([
+          'quizId', 'chapterTitle', 'classLevel', 'subjectId',
+          'score', 'totalQuestions', 'completedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'quizId', 'chapterTitle', 'classLevel', 'subjectId', 'bookId',
+          'score', 'totalQuestions', 'completedAt'
+        ]) &&
+        isValidQuizAttempt(incoming());
+
+      allow update: if false;
+      allow delete: if isSignedIn() && request.auth.uid == userId && isValidId(attemptId);
+    }
+
+    // --- Read-Only Own Admin Marker ---
+    match /admins/{adminUid} {
+      allow get: if isSignedIn() && request.auth.uid == adminUid && isValidId(adminUid);
+      allow list, create, update, delete: if false;
+    }
+  }
+}

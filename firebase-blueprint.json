@@ -1,0 +1,222 @@
+{
+  "entities": {
+    "StudyNote": {
+      "title": "StudyNote",
+      "description": "A Hindi-medium chapter study note belonging to a class, subject, and optional book (for Classes 11-12 Arts).",
+      "type": "object",
+      "properties": {
+        "classLevel": {
+          "type": "integer",
+          "description": "School class level from 6 to 12."
+        },
+        "subjectId": {
+          "type": "string",
+          "description": "Subject identifier (hindi, english, maths, science, social_science, sanskrit, hindi_sahitya, hindi_anivarya, geography, political_science)."
+        },
+        "bookId": {
+          "type": "string",
+          "description": "Optional book identifier for Classes 11 and 12 Arts (antra, antaral, aaroh, vitan, book_1, book_2, book_3)."
+        },
+        "bookName": {
+          "type": "string",
+          "description": "Optional display name of the book in Hindi."
+        },
+        "chapterNumber": {
+          "type": "integer",
+          "description": "Chapter number from 1 to 100."
+        },
+        "chapterTitle": {
+          "type": "string",
+          "description": "Chapter title in Hindi."
+        },
+        "content": {
+          "type": "string",
+          "description": "Full chapter notes text supporting simple headings and bullet markers."
+        },
+        "examTip": {
+          "type": "string",
+          "description": "Optional highlighted Exam Tip (एग्जाम टिप) text."
+        },
+        "published": {
+          "type": "boolean",
+          "description": "Whether the note is visible to signed-in students."
+        },
+        "authorId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the admin author who created the note."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp; clients must submit FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-updated timestamp; clients must submit FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "classLevel",
+        "subjectId",
+        "chapterNumber",
+        "chapterTitle",
+        "content",
+        "published",
+        "authorId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ChapterQuiz": {
+      "title": "ChapterQuiz",
+      "description": "An interactive chapter-wise MCQ quiz stored as native Firestore Maps and Lists.",
+      "type": "object",
+      "properties": {
+        "classLevel": {
+          "type": "integer",
+          "description": "School class level from 6 to 12."
+        },
+        "subjectId": {
+          "type": "string",
+          "description": "Subject identifier."
+        },
+        "bookId": {
+          "type": "string",
+          "description": "Optional book identifier for Classes 11 and 12 Arts."
+        },
+        "bookName": {
+          "type": "string",
+          "description": "Optional display name of the book in Hindi."
+        },
+        "chapterNumber": {
+          "type": "integer",
+          "description": "Chapter number from 1 to 100."
+        },
+        "chapterTitle": {
+          "type": "string",
+          "description": "Chapter title in Hindi."
+        },
+        "questions": {
+          "type": "array",
+          "description": "Bounded list (1 to 50) of MCQ maps containing question, options (list of strings), correctIndex (int), and optional explanation."
+        },
+        "published": {
+          "type": "boolean",
+          "description": "Whether the quiz is visible to signed-in students."
+        },
+        "authorId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the admin author who created the quiz."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp; clients must submit FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-updated timestamp; clients must submit FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "classLevel",
+        "subjectId",
+        "chapterNumber",
+        "chapterTitle",
+        "questions",
+        "published",
+        "authorId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "QuizAttempt": {
+      "title": "QuizAttempt",
+      "description": "A student's completed quiz score record isolated under their user subcollection.",
+      "type": "object",
+      "properties": {
+        "quizId": {
+          "type": "string",
+          "description": "Identifier of the attempted quiz."
+        },
+        "chapterTitle": {
+          "type": "string",
+          "description": "Chapter title snapshot for quick display in score history."
+        },
+        "classLevel": {
+          "type": "integer",
+          "description": "Class level from 6 to 12."
+        },
+        "subjectId": {
+          "type": "string",
+          "description": "Subject identifier."
+        },
+        "bookId": {
+          "type": "string",
+          "description": "Optional book identifier."
+        },
+        "score": {
+          "type": "integer",
+          "description": "Number of correct answers."
+        },
+        "totalQuestions": {
+          "type": "integer",
+          "description": "Total number of questions in the quiz."
+        },
+        "completedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server completion timestamp; clients must submit FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "quizId",
+        "chapterTitle",
+        "classLevel",
+        "subjectId",
+        "score",
+        "totalQuestions",
+        "completedAt"
+      ]
+    },
+    "AdminMarker": {
+      "title": "AdminMarker",
+      "description": "Server-managed admin allowlist document granting content management privileges.",
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "description": "Indicates admin status is active."
+        }
+      }
+    }
+  },
+  "firestore": {
+    "/notes/{noteId}": {
+      "schema": {
+        "$ref": "#/entities/StudyNote"
+      },
+      "description": "Shared catalog of Hindi-medium chapter study notes; readable by signed-in users when published, writable only by admins."
+    },
+    "/quizzes/{quizId}": {
+      "schema": {
+        "$ref": "#/entities/ChapterQuiz"
+      },
+      "description": "Shared catalog of chapter-wise MCQ quizzes; readable by signed-in users when published, writable only by admins."
+    },
+    "/users/{userId}/quiz_attempts/{attemptId}": {
+      "schema": {
+        "$ref": "#/entities/QuizAttempt"
+      },
+      "description": "Private per-user quiz attempt history scoped strictly to the owning Firebase Auth UID."
+    },
+    "/admins/{adminUid}": {
+      "schema": {
+        "$ref": "#/entities/AdminMarker"
+      },
+      "description": "Read-only own-UID admin membership check; writable only from Firebase Console or backend tooling."
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "WhatStudy",
+  "description": "Free, ad-free Hindi-medium school study app with chapter notes, interactive MCQ quizzes, offline caching, and an admin panel for Classes 6-12 Arts.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
